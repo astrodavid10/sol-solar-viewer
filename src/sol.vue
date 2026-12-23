@@ -102,7 +102,7 @@ const WIDE_QUERY = "(min-width: 900px)";
 /** Rail tall enough for the info panel too. A narrower rail wraps its text
  *  onto more lines, so it needs more height for the same three panels. */
 const RAIL_INFO_QUERY =
-  "(min-width: 1200px) and (min-height: 860px), (min-width: 900px) and (min-height: 960px)";
+  "(min-width: 1200px) and (min-height: 800px), (min-width: 900px) and (min-height: 860px)";
 
 /** A tab hidden this long re-checks index.json when it comes back (T3). */
 const STALE_TAB_MS = 30 * 60 * 1000;

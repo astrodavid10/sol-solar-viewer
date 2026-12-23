@@ -326,7 +326,8 @@ in the archive.
     `fit_limb` is the only check that catches SDO re-cropping. It fits at a FIXED
     `TEX_LIMB_FIT_RES = 2048` (the fitter creeps outward with sampling: 0304 +2.0% at 2048,
     +4.2% at 4096), with a +/-3% band (`TEX_LIMB_RADIUS_TOL`) centred on each channel's
-    measured `limb_excess` (0171 -0.87%, 0304 +2.22%, 0193 +3.49%, HMI 0.0; 2026-10-04).
+    measured `limb_excess` (0171 -0.87%, 0304 +2.22%, 0193 +2.0%, HMI 0.0; 0193 wanders
+    from about 0% to +4.6%, so its centre comes from a whole season of CI logs).
     `test_limb_band.py` asserts a 3.5% shift is still caught.
     **Never raise `TEX_LIMB_RADIUS_TOL`.** If a channel drifts, re-measure (~12 frames over two
     days) before changing its `limb_excess`, and record it. A failing channel carries its last

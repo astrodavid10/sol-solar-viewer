@@ -579,8 +579,10 @@ def _repo_slug(remote: str) -> Optional[str]:
     return m.group(1) if m else None
 
 
-def _dispatch_data(remote: str) -> None:
-    """Ask GitHub to run data.yml now, unless one is already queued or running.
+def _dispatch_data(remote: str, now: Optional[datetime] = None,
+                   min_gap_hours: float = 0.0) -> None:
+    """Ask GitHub to run data.yml now, unless one is already queued or running
+    or one was created within ``min_gap_hours``.
 
     After an outage the field lines stay stale until the next `data` run, and
     GitHub's cron delivered only ~64% of those slots (gaps up to 11.5 h) in
@@ -591,7 +593,7 @@ def _dispatch_data(remote: str) -> None:
     slug = _repo_slug(remote)
     token, _src = _get_gh_token()
     if not slug or not token:
-        print("catch-up: cannot dispatch data.yml (repo {0!r}, token {1})"
+        print("refresh: cannot dispatch data.yml (repo {0!r}, token {1})"
               .format(slug, "yes" if token else "none"))
         return
     api = "https://api.github.com/repos/{0}/actions/workflows/data.yml".format(slug)
@@ -604,18 +606,77 @@ def _dispatch_data(remote: str) -> None:
                                          .format(api, state), headers=hdrs)
             with urllib.request.urlopen(req, timeout=30) as resp:
                 if json.loads(resp.read().decode("utf-8")).get("total_count"):
-                    print("catch-up: a data run is already {0}; not "
+                    print("refresh: a data run is already {0}; not "
                           "dispatching".format(state))
+                    return
+        if min_gap_hours and now is not None:
+            req = urllib.request.Request(api + "/runs?per_page=1", headers=hdrs)
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                runs = json.loads(resp.read().decode("utf-8")
+                                  ).get("workflow_runs") or []
+            if runs:
+                made = datetime.strptime(
+                    runs[0]["created_at"], "%Y-%m-%dT%H:%M:%SZ"
+                ).replace(tzinfo=timezone.utc)
+                gap = (now - made).total_seconds() / 3600.0
+                if gap < min_gap_hours:
+                    print("refresh: the last data run was {0:.1f} h ago and "
+                          "the site is still old, so it probably failed; "
+                          "waiting until {1:.0f} h before asking again"
+                          .format(gap, min_gap_hours))
                     return
         req = urllib.request.Request(
             api + "/dispatches", method="POST", headers=hdrs,
             data=json.dumps({"ref": "main"}).encode("utf-8"))
         with urllib.request.urlopen(req, timeout=30) as resp:
-            print("catch-up: dispatched data.yml (HTTP {0})".format(resp.status))
+            print("refresh: dispatched data.yml (HTTP {0})".format(resp.status))
     except Exception as exc:                                    # noqa: BLE001
         # The message never contains the token: urllib errors carry the URL
         # and status, not the request headers.
-        print("WARN catch-up: dispatching data.yml failed: {0}".format(exc))
+        print("WARN refresh: dispatching data.yml failed: {0}".format(exc))
+
+
+# ── keeping the live site on its 4 h cadence ────────────────────────────────
+# data.yml asks GitHub's cron for 6 runs a day. Measured over 2026-11-10 to
+# 12-23 it started 2.3, with a median gap of 9.6 h and a worst of 28 h. This
+# task runs every hour anyway, so it asks for a run whenever the live data has
+# aged past a cadence. 3.75 rather than 4 so that the hourly tick nearest 4 h
+# fires instead of the one after it.
+LIVE_INDEX_URL = "https://cupola.studio/sol-solar-viewer/data/index.json"
+LIVE_MAX_AGE_HOURS = 3.75
+# A data run that fails leaves the live index as old as it was, so age alone
+# would dispatch every hour through an upstream outage.
+MIN_RUN_GAP_HOURS = 2.0
+
+
+def _live_index_age_hours(now: datetime, url: str = LIVE_INDEX_URL
+                          ) -> Optional[float]:
+    """Age of what guests are being served, or None if it cannot be read."""
+    try:
+        req = urllib.request.Request(
+            "{0}?t={1}".format(url, int(now.timestamp())),
+            headers={"User-Agent": "sol-gong-mirror"})
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            doc = json.loads(resp.read().decode("utf-8"))
+        gen = datetime.strptime(doc["generated_iso"], "%Y-%m-%dT%H:%M:%SZ"
+                                ).replace(tzinfo=timezone.utc)
+    except Exception as exc:                                    # noqa: BLE001
+        print("WARN live index unreadable, cannot judge its age: {0}: {1}"
+              .format(type(exc).__name__, exc))
+        return None
+    return (now - gen).total_seconds() / 3600.0
+
+
+def _refresh_if_live_is_old(now: datetime, remote: str) -> None:
+    age = _live_index_age_hours(now)
+    if age is None:
+        return
+    if age < LIVE_MAX_AGE_HOURS:
+        print("live data is {0:.1f} h old; no refresh needed".format(age))
+        return
+    print("live data is {0:.1f} h old (limit {1} h)".format(
+        age, LIVE_MAX_AGE_HOURS))
+    _dispatch_data(remote, now=now, min_gap_hours=MIN_RUN_GAP_HOURS)
 
 
 def _push(state_dir: Path, branch: str) -> None:
@@ -787,6 +848,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                 print("catch-up: previous run was {0:.1f} h ago and {1} new "
                       "file(s) arrived".format(gap_h, total_added))
                 _dispatch_data(args.remote)
+            else:
+                _refresh_if_live_is_old(now, args.remote)
 
         # A GONG outage with a populated state dir is NOT the empty-tree case
         # above: every file already mirrored is still on disk and still in the

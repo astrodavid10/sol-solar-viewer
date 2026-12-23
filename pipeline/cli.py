@@ -350,20 +350,62 @@ def _prev_pfss_extra(prev_man: Optional[dict], now: datetime) -> Dict:
     return extra
 
 
-def _reuse_candidate(prev_man: Optional[dict], target: datetime
-                     ) -> Optional[dict]:
-    """Closest previously published frame within STALE_HOURS of ``target``."""
+def _reuse_candidate(prev_man: Optional[dict], target: datetime,
+                     after: Optional[int] = None,
+                     before: Optional[int] = None) -> Optional[dict]:
+    """Closest previously published frame within STALE_HOURS of ``target``,
+    observed no earlier than ``after`` and no later than ``before`` (unix s).
+
+    The bounds are what keep a patched timeline in time order. STALE_HOURS (8)
+    is twice the slot spacing, so the nearest old frame to one slot can be
+    newer than the magnetogram its neighbour traced; the validator then
+    rejects the whole product. That failed 7 runs between 2026-11-23 and
+    2026-12-18, each one after a mirror outage.
+    """
     if not prev_man:
         return None
     best, best_dt = None, None
     for fr in prev_man.get("frames") or []:
         try:
-            dt = abs(int(fr["mag_unix"]) - unix_s(target)) / 3600.0
+            mag = int(fr["mag_unix"])
         except (KeyError, TypeError, ValueError):
             continue
+        if (after is not None and mag < after) or \
+                (before is not None and mag > before):
+            continue
+        dt = abs(mag - unix_s(target)) / 3600.0
         if dt <= STALE_HOURS and (best_dt is None or dt < best_dt):
             best, best_dt = fr, dt
     return best
+
+
+def _plan_slots(slots: List["pfss_timeline.Slot"], traced: Dict,
+                prev_man: Optional[dict], can_reuse: bool) -> List[dict]:
+    """Each slot's fate, oldest first: own traced frame, reuse, or drop.
+
+    A reused frame is bounded by the frame chosen before it and by the next
+    slot that traced its own, so the result is always in time order.
+    """
+    own = [traced.get(s.gong_key) if s.gong_key else None for s in slots]
+    own_unix = [unix_s(pfss_solve.mag_datetime(tf)) if tf is not None else None
+                for tf in own]
+    plan: List[dict] = []
+    last: Optional[int] = None
+    for i, s in enumerate(slots):
+        if own[i] is not None:
+            plan.append({"slot": s, "traced": own[i], "reused": None})
+            last = own_unix[i]
+            continue
+        nxt = next((u for u in own_unix[i + 1:] if u is not None), None)
+        cand = _reuse_candidate(prev_man, s.target, last, nxt) \
+            if can_reuse else None
+        if cand is not None:
+            plan.append({"slot": s, "traced": None, "reused": cand})
+            last = int(cand["mag_unix"])
+        else:
+            print("  f{0:02d} dropped ({1})".format(
+                s.index, s.note or "no data and nothing reusable"))
+    return plan
 
 
 def _nv_from_topology(topo: dict) -> "object":
@@ -397,20 +439,10 @@ def run_pfss(ctx: Ctx, ss: Optional[pfss_seeds.SeedSet] = None
     traced, timings = _trace_all(ctx, ss, slots)
     prev_man, prev_topo = _prev_published(ctx)
 
-    # Decide each slot's fate: own traced frame, reuse, or drop.
-    plan: List[dict] = []
-    for s in slots:
-        tf = traced.get(s.gong_key) if s.gong_key else None
-        if tf is not None:
-            plan.append({"slot": s, "traced": tf, "reused": None})
-            continue
-        cand = _reuse_candidate(prev_man, s.target)
-        if cand is not None and prev_topo is not None and \
-                prev_topo.get("seed_set_id") == ss.seed_set_id:
-            plan.append({"slot": s, "traced": None, "reused": cand})
-        else:
-            print("  f{0:02d} dropped ({1})".format(
-                s.index, s.note or "no data and nothing reusable"))
+    plan = _plan_slots(
+        slots, traced, prev_man,
+        can_reuse=prev_topo is not None and
+        prev_topo.get("seed_set_id") == ss.seed_set_id)
 
     n_reused = sum(1 for p in plan if p["reused"] is not None)
     n_own = len(plan) - n_reused

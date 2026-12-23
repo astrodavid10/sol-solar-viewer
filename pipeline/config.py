@@ -253,7 +253,16 @@ TEX_WAVELENGTH = 171                      # the app's default channel
 #                 0193  mean +3.49%  (min +2.88, max +4.64; 8 of 12 over +3%)
 #             0193's emission comes from the hot corona above the limb, so a
 #             guard centred on zero rejected it in most runs and the Hot
-#             Corona layer kept vanishing. Centring changes WHERE the band
+#             Corona layer kept vanishing.
+#             0193 is NOT stable, though: it wanders with how bright the
+#             corona at the limb is. CI's own logs, 19 runs 2026-10-22 to
+#             12-23, put it at mean +1.81% (min +0.15, max +2.92), and 12
+#             frames over 2026-12-22/23 at mean +0.63% (min -0.43, max
+#             +1.22), below the +0.5% floor the October centre allowed, so
+#             the layer was stuck on a day-old map. 0171 (+0.56%) and 0304
+#             (+1.67%) had not moved with it, so SDO had not re-cropped. The
+#             centre is now +2.0%, which holds every one of those 43 fits.
+#             Centring changes WHERE the band
 #             sits, not how wide it is: SDO re-cropping its browse product
 #             moves every channel by the same factor, and a 3% move still
 #             leaves the band. HMI values are 0.0 until T42 measures them.
@@ -268,7 +277,7 @@ TEX_CHANNELS = (
      "limb_excess": 0.022},
     {"code": "0193",  "label": "Hot Corona",    "wavelength": 193,
      "scale": 0.6009, "farside": "quiet", "ar_check": True,
-     "limb_excess": 0.035},
+     "limb_excess": 0.020},
     # HMI comes from JSOC, not SDO GSFC (footgun 59): GSFC stopped publishing
     # HMI browse frames on 2026-09-24. `jsoc_product` is the JSOC image name.
     {"code": "HMIIC", "label": "Visible Sun",   "wavelength": None,

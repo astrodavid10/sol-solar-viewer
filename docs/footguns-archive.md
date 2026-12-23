@@ -574,7 +574,13 @@ they are in numeric order. Nothing else was changed.
       0171 -0.87%, 0304 +2.22%, 0193 +3.49% (8 of 12 frames over a zero-centred 3%, which is
       why the Hot Corona layer kept vanishing). Centring moves the band, it does not widen it:
       a re-crop moves every channel by the same factor, and `test_limb_band.py` asserts a 3.5%
-      shift is still caught on each. **Never raise `TEX_LIMB_RADIUS_TOL`.** If a channel
+      shift is still caught on each. **Never raise `TEX_LIMB_RADIUS_TOL`.**
+      **0193 wanders** and its centre has been moved once since: by 2026-12-23 it sat at +0.63%
+      (12 frames, min -0.43, max +1.22), under the October band's +0.5% floor, and the layer had
+      carried a day-old map while 0171 (+0.56%) and 0304 (+1.67%) had barely moved, so SDO had
+      not re-cropped. CI's own logs are the cheap trend: `gh run view <id> --log | grep "limb
+      fit"` over 19 runs from 2026-10-22 gave mean +1.81% (min +0.15, max +2.92). The centre is
+      +2.0%, which holds October's and December's extremes at the same +/-3%. If a channel
       drifts out of its band, re-measure it (fetch ~12 browse frames over two days and run
       `fit_limb` in quiet mode) before changing its `limb_excess`, and record the numbers here.
     A channel that fails the guard is SOFT: its last good layer is carried forward while it is

@@ -11,9 +11,14 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import http.client
 import json
 import os
 import socket
+import ssl
+import time
+import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -339,6 +344,66 @@ def _check_contract(url: str, final: str, body: bytes, headers: dict,
                     "" if final == url else " after a redirect to " + final))
 
 
+# Retries for a connection that failed in transit. Until 2026-12-23 there were
+# none, and at least three scheduled runs in the three weeks before it lost
+# every surface map to a single "Network is unreachable" on one day listing.
+# The budget is per host and per process: a real outage must not turn 19 slots
+# x 5 channels x 10 candidate frames into an hour of polite sleeping.
+RETRY_DELAYS_S = (2.0, 6.0)
+RETRY_BUDGET_S = 150.0
+_retry_spent: dict = {}
+
+
+def _is_transient(exc: BaseException) -> bool:
+    """Worth asking again? 5xx and 429 are; any other HTTP answer is final."""
+    if isinstance(exc, urllib.error.HTTPError):
+        return exc.code == 429 or exc.code >= 500
+    # URLError wraps DNS, refused and unreachable; socket.timeout and
+    # ConnectionError are OSErrors. A bad certificate is one too, but it will
+    # be just as bad in two seconds.
+    if isinstance(getattr(exc, "reason", exc), ssl.SSLCertVerificationError):
+        return False
+    return isinstance(exc, (OSError, http.client.IncompleteRead,
+                            http.client.BadStatusLine))
+
+
+def _get_once(url: str, timeout: float, prefer_ipv4: bool
+              ) -> "tuple[bytes, dict]":
+    req = urllib.request.Request(url, headers=HEADERS)
+    with contextlib.ExitStack() as stack:
+        if prefer_ipv4:
+            stack.enter_context(_ipv4_only())
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            body = resp.read()
+            headers = {k.lower(): v for k, v in resp.headers.items()}
+            headers["x-final-url"] = resp.geturl()
+    return body, headers
+
+
+def _get_with_retry(url: str, timeout: float, prefer_ipv4: bool
+                    ) -> "tuple[bytes, dict]":
+    host = urllib.parse.urlparse(url).hostname or ""
+    for attempt in range(len(RETRY_DELAYS_S) + 1):
+        t0 = time.monotonic()
+        try:
+            return _get_once(url, timeout, prefer_ipv4)
+        except Exception as exc:                              # noqa: BLE001
+            if attempt:
+                _retry_spent[host] += time.monotonic() - t0
+            if attempt == len(RETRY_DELAYS_S) or not _is_transient(exc):
+                raise
+            spent = _retry_spent.setdefault(host, 0.0)
+            if spent >= RETRY_BUDGET_S:
+                raise
+            delay = RETRY_DELAYS_S[attempt]
+            # Printed, never swallowed (footgun 32).
+            print("  retry {0}/{1} in {2:.0f} s: {3}: {4}".format(
+                attempt + 1, len(RETRY_DELAYS_S), delay, url, exc))
+            time.sleep(delay)
+            _retry_spent[host] = spent + delay
+    raise AssertionError("unreachable")                       # pragma: no cover
+
+
 def http_get_full(url: str, timeout: float = 30.0, prefer_ipv4: bool = False,
                   expect: Optional[str] = None) -> "tuple[bytes, dict]":
     """(body, lowercased response headers).
@@ -354,15 +419,11 @@ def http_get_full(url: str, timeout: float = 30.0, prefer_ipv4: bool = False,
     ``expect`` ("json" or "text") turns an off-host redirect or an HTML body
     into an :class:`UpstreamContractError`. The final URL is returned in the
     headers as ``x-final-url``.
+
+    A transient failure is retried (``_get_with_retry``); an answer the server
+    meant, such as a 404 or a moved endpoint, is not.
     """
-    req = urllib.request.Request(url, headers=HEADERS)
-    with contextlib.ExitStack() as stack:
-        if prefer_ipv4:
-            stack.enter_context(_ipv4_only())
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            body = resp.read()
-            headers = {k.lower(): v for k, v in resp.headers.items()}
-            headers["x-final-url"] = resp.geturl()
+    body, headers = _get_with_retry(url, timeout, prefer_ipv4)
     if expect:
         _check_contract(url, headers["x-final-url"], body, headers, expect)
     return body, headers

@@ -1011,8 +1011,8 @@ def fit_limb(src: "SourceImage", channel: dict, obstime,
     center_tol_px = TEX_LIMB_CENTER_TOL_PX * (src_res / float(TEX_SRC_RES))
     # The band sits around this channel's own measured limb offset (config:
     # limb_excess), because each wavelength's limb is emission from a
-    # different height -- 0193's sits ~3.5% out, which a zero-centred band
-    # rejected in most runs.
+    # different height -- 0193's wanders between ~0% and ~4.6% out, which a
+    # zero-centred band rejected in most runs.
     excess = float(channel.get("limb_excess", 0.0))
     ratio = r_fit / r_pred - 1.0
     in_band = limb_in_band(ratio, channel)

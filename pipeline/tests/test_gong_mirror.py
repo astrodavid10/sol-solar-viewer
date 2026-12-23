@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import json
 import importlib.util
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -305,6 +306,12 @@ def _run_main_with_gong_down(tmp_path, monkeypatch, extra=()):
     pushed = []
     monkeypatch.setattr(gong_mirror, "_push",
                         lambda state_dir, branch: pushed.append(branch))
+    # main() ends by checking the LIVE site and may ask GitHub for a real run.
+    # A test must never do either.
+    monkeypatch.setattr(gong_mirror, "_refresh_if_live_is_old",
+                        lambda now, remote: None)
+    monkeypatch.setattr(gong_mirror, "_dispatch_data",
+                        lambda *a, **k: None)
     rc = gong_mirror.main(["--state-dir", str(tmp_path),
                            "--retain-days", "5"] + list(extra))
     return rc, pushed
@@ -417,3 +424,50 @@ def test_the_previous_heartbeat_is_read_before_it_is_overwritten(tmp_path):
 def test_the_repo_slug_comes_from_the_remote():
     assert gong_mirror._repo_slug(gong_mirror.DEFAULT_REMOTE) == "astrodavid10/sol-solar-viewer"
     assert gong_mirror._repo_slug("git@github.com:a/b.git") == "a/b"
+
+
+# ── keeping the live site on its 4 h cadence ─────────────────────────────────
+
+NOW = datetime(2026, 12, 23, 20, 0, tzinfo=timezone.utc)
+
+
+def _github(monkeypatch, *, live_iso, last_run_iso=None, busy=0):
+    """Fake the live site and the Actions API; returns the POSTs made."""
+    posts = []
+
+    class Resp(_FakeResp):
+        status = 204
+
+    def fake(req, timeout=None):
+        url = req.full_url
+        if "index.json" in url:
+            if live_iso is None:
+                raise OSError("site down")
+            return Resp(json.dumps({"generated_iso": live_iso}).encode())
+        if req.get_method() == "POST":
+            posts.append(url)
+            return Resp(b"")
+        if "status=" in url:
+            return Resp(json.dumps({"total_count": busy}).encode())
+        runs = [{"created_at": last_run_iso}] if last_run_iso else []
+        return Resp(json.dumps({"workflow_runs": runs}).encode())
+
+    monkeypatch.setattr(gong_mirror.urllib.request, "urlopen", fake)
+    monkeypatch.setattr(gong_mirror, "_get_gh_token", lambda: ("t", "test"))
+    return posts
+
+
+@pytest.mark.parametrize("live,last_run,busy,dispatches", [
+    ("2026-12-23T16:00:00Z", "2026-12-23T15:55:00Z", 0, 1),   # 4 h old
+    ("2026-12-23T17:00:00Z", "2026-12-23T16:55:00Z", 0, 0),   # 3 h: fine
+    ("2026-12-23T12:00:00Z", "2026-12-23T19:00:00Z", 0, 0),   # just failed
+    ("2026-12-23T12:00:00Z", "2026-12-23T17:30:00Z", 0, 1),   # failed a while ago
+    ("2026-12-23T12:00:00Z", None, 1, 0),                     # already going
+    (None, None, 0, 0),                                       # age unknown
+])
+def test_an_old_live_site_asks_for_a_run_and_only_then(
+        monkeypatch, live, last_run, busy, dispatches):
+    posts = _github(monkeypatch, live_iso=live, last_run_iso=last_run, busy=busy)
+    gong_mirror._refresh_if_live_is_old(NOW, gong_mirror.DEFAULT_REMOTE)
+    assert len(posts) == dispatches
+    assert all(p.endswith("/data.yml/dispatches") for p in posts)

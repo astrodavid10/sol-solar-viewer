@@ -201,6 +201,20 @@ a {
   }
 }
 
+/* A guest who asked their device for less motion gets none of the decorative
+   kind: pulses, sweeps, fades and slides end at once. Not the loading spinner,
+   which would read as a hang if it stood still. Near-zero rather than `none`,
+   so transitionend still fires for the code that waits on it. */
+@media (prefers-reduced-motion: reduce) {
+  *:not(.sol-spinner),
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 /* Vue 3 names the start-of-enter class `-enter-from`. This block said
    `.fade-enter`, which is the VUE 2 name, so every `<transition name="fade">`
    in the app faded out correctly and snapped in with no transition at all. */

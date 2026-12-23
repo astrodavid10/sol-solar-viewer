@@ -42,7 +42,7 @@ import { defineComponent, PropType } from "vue";
 
 import StatChip from "./StatChip.vue";
 import { STALE_MS, flareMagnitude, useSolarStats } from "../data/useSolarStats";
-import { flareLabel, kpLabel, sunspotLabel, windLabel } from "../data/swpc";
+import { STORM_KP, flareLabel, kpLabel, sunspotLabel, windLabel } from "../data/swpc";
 import { dataBaseUrl } from "../data/pfss";
 import { RegionDay, loadRegionHistory, regionDayAt, utDate } from "../data/regions";
 import { seriesAt } from "../data/swpc";
@@ -100,7 +100,7 @@ function dayLabel(date: string): string {
 const EXPLAINERS: Record<string, string> = {
   flare: "A flare is a sudden flash of light from the Sun's magnetic field. Scientists rate flares A, B, C, M and X. Each letter is ten times stronger than the one before. The number after the letter fills in the steps, so an M9 is almost an X. A flare is not the same as an eruption (CME). An eruption is a cloud of gas that leaves the Sun, and big flares often launch one.",
   wind: "The Sun sends out a steady stream of charged particles called the solar wind. At {speed} it takes about {days} to reach Earth.",
-  kp: "Kp measures how much the solar wind is shaking Earth's magnetic field, on a scale from 0 to 9. At 5 and above, the northern and southern lights spread toward the equator. People far from the poles may be able to see them.",
+  kp: "Kp measures how much the solar wind is shaking Earth's magnetic field, on a scale from 0 to 9. A storm starts at 5, and NOAA counts 4.67 as a 5. During a storm the northern and southern lights spread toward the equator. People far from the poles may be able to see them.",
   sunspots: "These are the sunspots NOAA counted on that day. Each one is a patch of strong magnetism that cools the surface, so it looks dark. More sunspots mean a busier Sun. NOAA counts them once a day.",
 };
 
@@ -402,7 +402,7 @@ export default defineComponent({
 
     /**
      * Non-empty exactly when a geomagnetic storm is observed or in effect:
-     * measured Kp >= 5, or NOAA's G scale >= 1 for today. Copy scales with
+     * measured Kp at storm level, or NOAA's G scale >= 1 for today. Copy scales with
      * severity — a G3+ night deserves stronger wording than a G1 blip.
      */
     auroraAlert(): string {
@@ -414,7 +414,7 @@ export default defineComponent({
       const kp = fresh(this.stats.kp) ? this.stats.kp.value : null;
       const g = fresh(this.stats.scales) && this.stats.scales.value ? this.stats.scales.value.gScale : null;
       const gLevel = g ?? 0;
-      const storming = (kp !== null && kp >= 5) || gLevel >= 1;
+      const storming = (kp !== null && kp >= STORM_KP) || gLevel >= 1;
       if (!storming) { return ""; }
       if (gLevel >= 3 || (kp !== null && kp >= 7)) {
         return "Strong geomagnetic storm. The northern and southern lights may be seen much closer to the equator than usual tonight.";
@@ -482,6 +482,14 @@ export default defineComponent({
   }
 }
 
+// A phone on its side: sol.vue moves this panel to a column on the right, so
+// the chips stack one per row there. Same query as sol.vue's.
+@media (orientation: landscape) and (max-height: 500px) {
+  .ss-grid.is-auto {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 // The desktop rail is a fixed narrow column, so it always wants 2x2 -- there
 // auto-fit would give 2 anyway, but saying so keeps the rail stable while the
 // window is dragged rather than flipping to 4 at some incidental width.
@@ -489,8 +497,6 @@ export default defineComponent({
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-// Roomier than a small phone in portrait: one row of four reads better than
-// a 2x2 block, and keeps the disk taller.
 .ss-explainer {
   margin: 0.4rem 0 0;
   color: var(--sol-text-dim);

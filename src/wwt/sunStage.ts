@@ -97,6 +97,11 @@ const STAGE_SETTINGS: EngineSetting[] = [
   ["solarSystemMinorPlanets", false],
   // Orbits are the guest-facing noise knob (layers.orbits); off by default.
   ["solarSystemOrbits", false],
+  // The engine creates one fade per orbit, switched ON or off by this filter
+  // at the first 3D draw, and only then honors the flag above: with the
+  // default (all) the rings showed for the first moments of every load.
+  // showOrbits() restores the filter when a guest asks for them.
+  ["planetOrbitsFilter", 0],
   ["solarSystemLighting", true],
   // This pass draws the Sun sphere ITSELF. Turning it off leaves field lines
   // arcing off nothing. Other planets are sub-pixel at our zooms.
@@ -731,6 +736,15 @@ export function refitFraming(): void {
 // ---------------------------------------------------------------------
 // Entry
 // ---------------------------------------------------------------------
+
+/** The engine's own default: every orbit. */
+const ALL_ORBITS = 2147483647;
+
+/** Show or hide the planets' orbit rings. */
+export function showOrbits(host: SunStageHost, on: boolean): void {
+  if (on) { host.applySetting(["planetOrbitsFilter", ALL_ORBITS]); }
+  host.applySetting(["solarSystemOrbits", on]);
+}
 
 /**
  * Enter solar-system mode and frame the Sun. Call AFTER `waitForReady()`; the

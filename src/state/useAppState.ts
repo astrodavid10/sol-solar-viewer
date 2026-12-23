@@ -171,6 +171,16 @@ export const publishedChannels = ref<TextureChannel[] | null>(null);
 export const wide = ref(false);
 
 /**
+ * True when the rail also has room for "What am I looking at?".
+ *
+ * Width alone does not say: the layers and stats panels take ~670 px of the
+ * rail, so on a 1280x720 laptop or a 1024x768 tablet the info panel was left
+ * 54 px and 23 px with no other way to open it (2026-12-23 audit). When this
+ * is false the About button shows instead and opens the sheet, as on a phone.
+ */
+export const railInfo = ref(false);
+
+/**
  * How the field lines are colored. "polarity" is the dome show's own palette
  * (gold closed arcades, blue outbound open field, orange inbound) and carries
  * real information; "blue" paints every line one electric blue, which reads as

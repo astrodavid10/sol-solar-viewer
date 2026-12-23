@@ -457,6 +457,7 @@ export default defineComponent({
     this.bandObserver = new ResizeObserver(() => this.measureBand());
     this.bandObserver.observe(this.$el as Element);
     this.measureBand();
+    window.addEventListener("keydown", this.onKeydown);
   },
 
   updated() {
@@ -467,9 +468,17 @@ export default defineComponent({
   beforeUnmount() {
     window.clearInterval(this.ageTimer);
     this.bandObserver?.disconnect();
+    window.removeEventListener("keydown", this.onKeydown);
   },
 
   methods: {
+    /** Escape closes the key, if nothing in front of it used the press. */
+    onKeydown(event: KeyboardEvent): void {
+      if (event.key !== "Escape" || event.defaultPrevented || !this.keyOpen) { return; }
+      this.keyOpen = false;
+      event.preventDefault();
+    },
+
     measureBand(): void {
       const band = this.$refs.band as HTMLElement | undefined;
       const w = band ? band.clientWidth : 0;
@@ -480,6 +489,8 @@ export default defineComponent({
      *  the parent to open its card. Scrub first so the view is already at the
      *  right moment by the time the card appears. */
     onMark(mark: EventMark): void {
+      // The key has done its job, and the card opens where it was drawn.
+      this.keyOpen = false;
       this.$emit("scrub", mark.frame);
       if (mark.id) { this.$emit("pick-event", mark.id); }
     },
@@ -692,6 +703,14 @@ export default defineComponent({
   font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;
+
+  // The circle stays small; the target around it is 48x38. It grows sideways
+  // and down only, because the slider's "now" end is directly above it.
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0 -10px -10px;
+  }
 }
 
 .ts-key {
@@ -712,7 +731,10 @@ export default defineComponent({
   p:last-child { margin-bottom: 0; }
 }
 
-.ts-key-mark {
+// Nested under `.ts-key` to outrank `.ts-event-dot.is-cme`, whose `top` and
+// `margin-left` place a mark on the TRACK: at equal weight the eruption's
+// circle was drawn 23px down, on the hollow-tick line.
+.ts-key p .ts-key-mark {
   position: relative;
   display: inline-block;
   top: 0;

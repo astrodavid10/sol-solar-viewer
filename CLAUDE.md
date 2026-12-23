@@ -50,7 +50,7 @@ Pipeline (Python, conda env `sdo`):
 conda run -n sdo python -m pipeline all --out public\data -v    # dev data for yarn serve
 conda run -n sdo python -m pipeline pfss --from-cache --out public\data  # fast re-export (~2 s)
 conda run -n sdo python -m pipeline validate --root public\data --strict
-conda run -n sdo python -m pytest pipeline/tests -q   # ~130 tests, ~1 min; the tz table runs on
+conda run -n sdo python -m pytest pipeline/tests -q   # ~150 tests, ~2.5 min; the tz table runs on
                                                        # THIS workstation on purpose (footgun 52);
                                                        # tests that read public/data skip on a runner
 python scripts/check_pipeline_names.py          # undefined globals; run BEFORE a long build
@@ -61,7 +61,9 @@ python scripts/check_pipeline_names.py          # undefined globals; run BEFORE 
 ## Architecture
 
 - **Two tracks, one contract.** `src/` is the Vue app; `pipeline/` is the Python data pipeline
-  that GitHub Actions runs every 4 h (`.github/workflows/data.yml`), publishing binary PFSS
+  that GitHub Actions runs every 4 h (`.github/workflows/data.yml`; the cron alone starts
+  ~2.3 of its 6 daily runs, so the hourly mirror task dispatches one whenever the live index
+  is over 3.75 h old), publishing binary PFSS
   frames + JSON products to the `data/` subtree of `gh-pages`. The app fetches them same-origin.
   The contract (binary formats, manifest fields) is `docs/CONTRACT.md`. Change it in the
   pipeline, the app and that file in one commit, or not at all.
@@ -91,7 +93,7 @@ in the archive.
 
 **Footgun index by area**
 
-- WWT engine / camera / 3D frame: 1, 2, 3, 5, 10, 11, 14, 17, 26, 38, 47
+- WWT engine / camera / 3D frame: 1, 2, 3, 5, 10, 11, 14, 17, 26, 38, 47, 60
 - three.js rendering on the shared canvas: 4, 9, 12, 15, 16, 18, 19, 20, 25, 29, 46
 - SDO imagery and sphere textures: 6, 7, 21, 22, 36, 40, 57, 59
 - Pipeline and upstream data: 13, 23, 24, 30, 32, 35, 41, 48, 51, 52, 58
@@ -461,6 +463,11 @@ in the archive.
     +0.09%, disk fill 0.9265). It serves 4096 ONLY (`_load_rgb` asserts it) and has no `latest`
     fallback: nothing within 2 days fails the channel and T41 carries the last good layer.
     Probe: `.../hmi/images/image_times.json`. Detail: docs/footguns-archive.md#fg59
+60. **Show or hide planet orbits only through `sunStage.showOrbits()`.** The engine creates each
+    orbit's fade from `planetOrbitsFilter` at the first 3D draw and only then reads
+    `solarSystemOrbits`, so with the default filter the rings flashed on every load. Entry sets
+    the filter to 0; `showOrbits(host, true)` restores it. Setting `solarSystemOrbits` alone
+    now shows nothing. Detail: docs/footguns-archive.md#fg60
 
 ## Data sources (verified live 2026-08)
 

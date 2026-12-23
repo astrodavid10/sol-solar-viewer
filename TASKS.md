@@ -17,7 +17,7 @@ answers "what is in flight and what is next".
 - **Record the hash in a FOLLOW-UP commit, never by amending.** Amending changes the hash the
   row just recorded, and you will do it twice before noticing.
 
-**Last updated:** 2026-10-05 (twenty-fourth session — plan phases 1-4 done except T38 (needs a visible tab) and seam 2 (deferred); phases 5.3, 6 and 7 remain)
+**Last updated:** 2026-12-23 (T47, T48 from the 2026-12-23 audit; before that 2026-10-05, twenty-fourth session — plan phases 1-4 done except T38 (needs a visible tab) and seam 2 (deferred); phases 5.3, 6 and 7 remain)
 
 ---
 
@@ -58,6 +58,8 @@ older rows it absorbs say which phase owns them. Plan phase → rows: 1 = T24-T3
 | T44 | Share preview + service worker (plan 7.1) | TODO | — |  |
 | T45 | Build stack bumps + Vite spike (plan 7.2) | TODO | — |  |
 | T46 | CI supply chain: SHA pins, lockfile (plan 7.3) | TODO | — |  |
+| T47 | Four data faults from the 2026-12-23 audit | DONE | `8f57779` | mirror task dispatches `data.yml` when live is > 3.75 h old (cron gave 2.3 runs/day of 6); 0193 limb centre +2.0% (tol still 3%); reused pfss frames kept in time order (7 failed runs); `http_get_full` retries |
+| T48 | Layout and function fixes from the same audit | DONE | (next commit) | info panel gives way to the About button on short wide windows (`railInfo`); phone on its side gets a stats column; Layers opens beside the buttons; Escape closes sheets, card, key; timeline key; storm at Kp 4.67; open tabs and kiosks notice new data every 30 min; no orbit flash (footgun 60); CSS motion off under `prefers-reduced-motion`. Emulated sizes only, real phone is T8 |
 | T0 | Stand up this ledger | DONE | `3108484` | 18 rows incl. Alex's review |
 | T1 | Republish PFSS from the workstation | DONE, now a FALLBACK | `4ee53fc`+ | 10 hand-publishes 2026-08-25 .. 09-02; **no longer recurring** since T2 went live — `PFSS-UPDATE.md` is the fallback for a mirror outage. **11th on 2026-09-09** (`ac6b53d`, 19/19 slots, all six products `ok`) — needed because the relay's CI *read* path went stale, not the mirror: see **T22**. **12th on 2026-09-15** (`8d7f91d`, 19/19 slots, all six products `ok`) — the mirror itself was down: see note below. **13th on 2026-09-21** (`77f5e24`, 19/19 slots, all six products `ok`) — the mirror was down again, same interactive-logon cause, now footgun 56. **14th on 2026-09-22** (`ef1a1e3`, 19/19 slots, all six products `ok`) — mirror down ~44 h again; 0171 hi-res needed a second texture-only run (footgun 57). **15th on 2026-09-30** (`ef9d547`, 19/19 slots, all six products `ok`) — mirror down ~4.5 days; DONKI's API moved (footgun 58, `1bc2081`) |
 | T2 | Land the GONG relay (Option D, workstation mirror) | DONE | `8650fee`+`85e626c` | LIVE 2026-09-02: `gong-cache` fed hourly by `SolGongMirror`; CI traced 19/19 in run 33663715169 (dry) and **published** in 33664961891 (`gh-pages` `ca5426f`, Verdict ok, issue #1 closed). Formal "scheduled" confirmation = the next cron tick |
@@ -70,7 +72,7 @@ older rows it absorbs say which phase owns them. Plan phase → rows: 1 = T24-T3
 | T16 | Earth on the textured side (verify, then frame) | TODO | — | **AF** — data proven correct, app path unverified |
 | T15 | Zoom out to Earth's orbit; our own planet orbits, bold + labelled | PARTIAL — **(c) DONE** | `c7b3438` (c) | **AF** + HANDOFF §8.4(f). Planet **labels** landed and browser-verified 2026-09-03 against WWT's own rings, then sat UNCOMMITTED until 2026-09-11, when they were re-verified and committed. (a) `MAX_ZOOM` and (b) our own orbit lines still TODO |
 | T14 | Press-and-hold fine scrub on the timeline | TODO | — | **AF** — new gesture |
-| T7 | Accessibility pass (`prefers-reduced-motion`, zoom, focus) | TODO | — | |
+| T7 | Accessibility pass (`prefers-reduced-motion`, zoom, focus) | TODO | — | CSS motion done in T48; left: page zoom is blocked by the viewport tag, focus handling in sheets |
 | T8 | Phone verification | BLOCKED | — | needs the Chrome extension connected + a handset |
 | T9 | Decide the eruption layer | PARTIAL — naming decided | `a7f6adc` | user chose 'Eruption (CME)' as the guest term (2026-10-05). Whether to turn the layer on (ERUPTIONS_ENABLED) is still open |
 | T10 | Dead-code cleanup in `sdoCatalog.ts` | TODO | — | monolith splits deferred, see below |

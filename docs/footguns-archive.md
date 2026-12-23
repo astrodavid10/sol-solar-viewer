@@ -1028,3 +1028,17 @@ they are in numeric order. Nothing else was changed.
     good layer forward. Freshness probe: `jsoc1.stanford.edu/data/hmi/images/image_times.json`.
     (This entry's 0.9265 disk fill also corrects footgun 21's 0.9184 for the plain HMIB still;
     footgun 21's 0.8395 diskScale ratio predates this and was not re-derived.)
+
+<a id="fg60"></a>
+
+## Footgun 60
+
+60. **Planet orbits go through `sunStage.showOrbits()`, never `solarSystemOrbits` alone.** Found
+    2026-12-23: the rings flashed for the first moments of every load although the layer was
+    off. `Planets3d.initPlanetResources` creates one `BlendState` per orbit at the first 3D
+    draw, with its initial state taken from `planetOrbitsFilter` (default 2147483647, all on);
+    `drawPlanets3D` then sets the target from `solarSystemOrbits`, so an "off" flag starts a
+    400 ms fade-OUT, longer to the eye while the main thread is busy loading. `STAGE_SETTINGS`
+    now sets the filter to 0 so the fades are created off, and `showOrbits(host, true)` restores
+    the full filter before setting the flag. Checked in a browser: no rings in the first frames,
+    and the layer switch still draws them.

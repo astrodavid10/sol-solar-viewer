@@ -1,6 +1,6 @@
 <template>
   <div id="main-content">
-    <div class="sol-root" :class="{ 'is-wide': wide, 'is-kiosk': kioskMode }">
+    <div class="sol-root" :class="{ 'is-wide': wide, 'has-rail-info': railInfo, 'is-kiosk': kioskMode }">
       <main class="sol-area-stage">
         <!-- Was a full-width banner row above the stage. On a phone that
              spent 44 px of a 640 px screen on a wordmark; now it floats over
@@ -42,7 +42,7 @@
              hidden, the page checks index.json and offers a reload when the
              pipeline has published since (T3). A reload, not a refetch: the
              engine cannot be remounted (footgun 17) and the URL holds state. -->
-        <button v-if="newerData" type="button" class="sol-newer" @click="reloadPage">
+        <button v-if="newerData && !kioskMode" type="button" class="sol-newer" @click="reloadPage">
           New data is available · Refresh
         </button>
       </main>
@@ -50,13 +50,13 @@
       <!-- Desktop rail. On a phone these are overlays the guest opens from
            a button (see SolarView3D / TopBar); here there is room to leave
            them open, so the buttons that would duplicate them are hidden. -->
-      <info-modal v-if="wide" inline class="sol-area-info" />
+      <info-modal v-if="railInfo" inline class="sol-area-info" />
       <layer-panel v-if="wide" class="sol-area-layers" />
 
       <sun-stats class="sol-area-stats" :layout="wide ? 'two' : 'auto'" />
     </div>
 
-    <info-modal v-if="!wide && sheet === 'info'" @close="sheet = null" />
+    <info-modal v-if="!railInfo && sheet === 'info'" @close="sheet = null" />
 
     <!-- Kiosk only. Bottom right, inside the strip `.sol-root.is-kiosk`
          reserves, so the pill can never cover the stats bar (portrait) or
@@ -92,15 +92,26 @@ import { attractActive, initAttract, stopAttract } from "./kiosk/attract";
 import { KIOSK_RELOAD_HOUR, installKioskGuards, scheduleDailyReload } from "./kiosk/kiosk";
 import { statsTrack } from "./kiosk/kioskStats";
 import { isReachableFromPhone, takeHomeUrl } from "./kiosk/takeHome";
-import { kiosk, setAppHandle, sheet, textureChannel, wide } from "./state/useAppState";
+import { kiosk, railInfo, setAppHandle, sheet, textureChannel, wide } from "./state/useAppState";
 import { initDeepLink } from "./state/useDeepLink";
 import { type DiskStill, diskStillCaption, fetchDiskStill } from "./data/diskStill";
 
 /** Above this width the stage moves left and the controls become a right rail. */
 const WIDE_QUERY = "(min-width: 900px)";
 
+/** Rail tall enough for the info panel too. A narrower rail wraps its text
+ *  onto more lines, so it needs more height for the same three panels. */
+const RAIL_INFO_QUERY =
+  "(min-width: 1200px) and (min-height: 860px), (min-width: 900px) and (min-height: 960px)";
+
 /** A tab hidden this long re-checks index.json when it comes back (T3). */
 const STALE_TAB_MS = 30 * 60 * 1000;
+
+/** How often a page that stays open looks for a newer publish. */
+const DATA_CHECK_MS = 30 * 60 * 1000;
+
+/** Newer by at least this much (s), so two runs close together do not count. */
+const NEWER_MIN_S = 3 * 3600;
 
 /** Give up on the 3D chunk after this long (a dead network, not a slow one). */
 const CHUNK_TIMEOUT_MS = 30000;
@@ -199,14 +210,14 @@ export default defineComponent({
     // Read the incoming QR/deep link before the first render, then keep the
     // URL in step with the state (replaceState, debounced).
     initDeepLink();
-    return { attractActive, sheet, wide };
+    return { attractActive, railInfo, sheet, wide };
   },
 
   data() {
     return {
       mediaQuery: null as MediaQueryList | null,
-
-
+      railInfoQuery: null as MediaQueryList | null,
+      dataCheckTimer: 0,
 
       /** T3: generated_unix of the index this page loaded with. */
       dataVersion: 0,
@@ -225,7 +236,10 @@ export default defineComponent({
     // The attract loop starting means nobody is standing here — so a QR left
     // open by the last guest shouldn't sit over the top of it.
     attractActive(active: boolean) {
-      if (active) { this.closeQr(); }
+      if (!active) { return; }
+      this.closeQr();
+      // Data that arrived while a guest was here waits for them to leave.
+      if (this.newerData) { this.reloadPage(); }
     },
 
   },
@@ -248,15 +262,21 @@ export default defineComponent({
     this.mediaQuery = window.matchMedia(WIDE_QUERY);
     wide.value = this.mediaQuery.matches;
     this.mediaQuery.addEventListener("change", this.onWideChange);
+    this.railInfoQuery = window.matchMedia(RAIL_INFO_QUERY);
+    railInfo.value = this.railInfoQuery.matches;
+    this.railInfoQuery.addEventListener("change", this.onRailInfoChange);
+    window.addEventListener("keydown", this.onKeydown);
 
     void this.fetchDataVersion().then((v) => { this.dataVersion = v; });
     document.addEventListener("visibilitychange", this.onVisibility);
+    this.dataCheckTimer = window.setInterval(() => { void this.checkForNewerData(); }, DATA_CHECK_MS);
   },
 
   beforeUnmount() {
-    if (this.mediaQuery) {
-      this.mediaQuery.removeEventListener("change", this.onWideChange);
-    }
+    this.mediaQuery?.removeEventListener("change", this.onWideChange);
+    this.railInfoQuery?.removeEventListener("change", this.onRailInfoChange);
+    window.removeEventListener("keydown", this.onKeydown);
+    window.clearInterval(this.dataCheckTimer);
     this.kioskCleanups.forEach((off) => off());
     this.kioskCleanups = [];
     document.removeEventListener("visibilitychange", this.onVisibility);
@@ -284,10 +304,26 @@ export default defineComponent({
       }
       const away = this.hiddenSince ? Date.now() - this.hiddenSince : 0;
       this.hiddenSince = 0;
-      // The kiosk reloads itself nightly; a lobby screen is never "hidden".
-      if (this.kioskMode || away < STALE_TAB_MS || !this.dataVersion) { return; }
+      if (away < STALE_TAB_MS) { return; }
+      await this.checkForNewerData();
+    },
+
+    /**
+     * Has the pipeline published since this page loaded?
+     *
+     * Runs on a timer as well as on return to the tab: imagery polls itself,
+     * but field lines, regions and events load once, so a screen left open
+     * showed day-old field lines over new pictures. A phone gets the Refresh
+     * chip. A kiosk has nobody to tap it, so it reloads by itself, but only
+     * while the attract loop runs; the watcher above covers a guest being
+     * there now.
+     */
+    async checkForNewerData(): Promise<void> {
+      if (this.newerData || !this.dataVersion || document.visibilityState === "hidden") { return; }
       const latest = await this.fetchDataVersion();
-      if (latest > this.dataVersion) { this.newerData = true; }
+      if (latest - this.dataVersion < NEWER_MIN_S) { return; }
+      this.newerData = true;
+      if (this.kioskMode && this.attractActive) { this.reloadPage(); }
     },
 
     reloadPage(): void {
@@ -296,6 +332,12 @@ export default defineComponent({
 
     onWideChange(event: MediaQueryListEvent): void {
       wide.value = event.matches;
+      this.sheet = null;
+    },
+
+    onRailInfoChange(event: MediaQueryListEvent): void {
+      railInfo.value = event.matches;
+      if (this.sheet === "info") { this.sheet = null; }
     },
 
     // --- kiosk (lobby touchscreen) ----------------------------------------
@@ -325,9 +367,6 @@ export default defineComponent({
       // Idle → attract loop, plus the anonymous local usage stats.
       initAttract();
       this.kioskCleanups.push(stopAttract);
-
-      window.addEventListener("keydown", this.onKioskKeydown);
-      this.kioskCleanups.push(() => window.removeEventListener("keydown", this.onKioskKeydown));
     },
 
     /** `detail` is what the stats rollup counts this QR under. */
@@ -360,9 +399,15 @@ export default defineComponent({
       statsTrack("takeHome");
     },
 
-    /** Escape closes the QR modal — the only global key this app binds. */
-    onKioskKeydown(event: KeyboardEvent): void {
-      if (event.key === "Escape" && this.qrUrl) { this.closeQr(); }
+    /**
+     * Escape closes the topmost thing that is open, one per press. This
+     * listener is registered before the 3D view's and marks the event used,
+     * so a sheet closes before the card underneath it.
+     */
+    onKeydown(event: KeyboardEvent): void {
+      if (event.key !== "Escape" || event.defaultPrevented) { return; }
+      if (this.qrUrl) { this.closeQr(); } else if (this.sheet) { this.sheet = null; } else { return; }
+      event.preventDefault();
     },
   },
 });
@@ -479,8 +524,8 @@ export default defineComponent({
   padding: 0.28rem 0.85rem;
   border: var(--sol-panel-border);
   border-radius: 999px;
+  // No backdrop-filter: it re-blurs on every canvas repaint (footgun 39).
   background: var(--sol-surface);
-  backdrop-filter: blur(6px);
   white-space: nowrap;
   overflow: hidden;
   pointer-events: none;
@@ -517,6 +562,35 @@ export default defineComponent({
 .sol-area-stage > * {
   flex: 1 1 auto;
   min-height: 0;
+}
+
+// --- phone on its side ----------------------------------------------------
+// Height is what is scarce here: the timeline plus a row of chips under it took
+// 45% of a 375 px screen. So the chips become a column on the right and the
+// Sun and the timeline get the full height. Not `.is-wide`: a phone past
+// 900 px across has the rail already. Keep this query in step with the ones in
+// SunStats.vue and SolarView3D.vue.
+@media (orientation: landscape) and (max-height: 500px) {
+  .sol-root:not(.is-wide) {
+    flex-direction: row;
+
+    .sol-area-stats {
+      width: 11rem;
+      padding: 0.5rem calc(env(safe-area-inset-right) + 0.5rem) 0.5rem 0.25rem;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    // Beside the brand mark, not centered: the layers sheet opens at the top
+    // right and a centered title would sit on it.
+    .sol-title {
+      justify-self: start;
+    }
+
+    .sol-title-sub {
+      display: none;
+    }
+  }
 }
 
 // --- kiosk (lobby touchscreen) -------------------------------------------
@@ -598,8 +672,10 @@ export default defineComponent({
   // length: leaving four row sizes here against a two-row area map put the
   // stage in an `auto` row, and the 3D canvas has no intrinsic height, so it
   // collapsed to nothing.
-  // info takes the slack and scrolls; layers and stats keep their height.
-  grid-template-rows: 1fr auto auto;
+  // Without the info panel the layers row takes the slack; with it, info does
+  // (`.has-rail-info` below). Either way layers can shrink and scroll, so a
+  // short window or an open explainer never pushes the stats off the screen.
+  grid-template-rows: 0 minmax(0, 1fr) auto;
   // The "top" row went with the banner -- the title is an overlay on the stage
   // now, so the Sun runs the full height of the window.
   grid-template-areas:
@@ -679,6 +755,12 @@ export default defineComponent({
   .sol-area-layers {
     grid-area: layers;
     align-self: start;
+    max-height: 100%;
+    overflow-y: auto;
+  }
+
+  &.has-rail-info {
+    grid-template-rows: minmax(8rem, 1fr) minmax(0, auto) auto;
   }
 
   // SunStats is a bare strip of chips on a phone, where it sits at the bottom

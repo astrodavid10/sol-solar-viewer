@@ -4,7 +4,6 @@
     class="solar-view-3d"
     :class="{ 'is-wide': wide }"
     :style="{
-      '--sv-layers-index': layersButtonIndex,
       '--sv-btn-count': visibleButtonCount,
       '--sv-bottom-h': bottomHeightCss,
     }"
@@ -87,10 +86,8 @@
            full-width banner above the stage with share and info at its far
            right, which spent a whole row of a phone screen on a wordmark and
            put four controls in two different places. -->
-      <!-- Order is deliberate: share, layers, information.
-           Layers sits BETWEEN them so that on a phone, where the layers
-           popover hangs off this stack, it opens over the information button
-           rather than over the share button a guest may be reaching for.
+      <!-- Share, layers, information. The layers popover opens BESIDE this
+           stack, so every button stays reachable while it is open.
            Recenter used to head this stack and was removed on request.
            NOTE the consequence, because twist-to-rotate now exists: a guest who
            orbits and rolls the Sun has no one-tap way back to the default
@@ -110,7 +107,7 @@
           <font-awesome-icon :icon="copied ? 'check' : 'share-nodes'" />
         </button>
 
-<button
+        <button
           v-if="!wide"
           type="button"
           class="sv-icon-btn"
@@ -122,8 +119,8 @@
           <font-awesome-icon icon="layer-group" />
         </button>
 
-<button
-          v-if="!wide"
+        <button
+          v-if="!railInfo"
           type="button"
           class="sv-icon-btn"
           :class="{ 'is-active': sheet === 'info' }"
@@ -290,7 +287,7 @@
 // <WorldWideTelescope> mounts (CLAUDE.md footgun 10).
 import "../wwt/wwt-hacks";
 
-import { EngineSetting, WWTControl } from "@wwtelescope/engine";
+import { WWTControl } from "@wwtelescope/engine";
 import { WWTAwareComponent, WWTComponent, wwtPinia } from "@wwtelescope/engine-pinia";
 import { defineComponent, markRaw } from "vue";
 import { TextureLoader, Vector3 } from "three";
@@ -353,6 +350,7 @@ import {
   homeCamera,
   initSunStage,
   refitFraming,
+  showOrbits,
   solarSystemModeActive,
   zoomForRadii,
   zoomTo,
@@ -374,6 +372,7 @@ import {
   layers,
   playing,
   publishedChannels,
+  railInfo,
   resetToken,
   sceneUnix as sceneTime,
   sheet,
@@ -743,7 +742,7 @@ export default defineComponent({
     const { stats } = useSolarStats();
     return {
       frameT, frameTimes, sceneTime, kiosk, layers, playing, resetToken, sheet,
-      surfaceMode, fieldColorMode, textureChannel, wide,
+      surfaceMode, fieldColorMode, textureChannel, railInfo, wide,
       solarStats: stats,
     };
   },
@@ -898,34 +897,15 @@ export default defineComponent({
     },
 
     /**
-     * Where the LAYERS button sits in `.sv-buttons`, counting from 0.
-     *
-     * Written onto the root element as `--sv-layers-index` (see the template's
-     * root `:style`) so the layer popover can hang off the bottom edge of its
-     * OWN button — computed here because only the template's `v-if`s know which
-     * buttons exist: share leads the stack unless `kiosk`, layers follows it,
-     * and the popover only renders at all when `!wide`.
-     *
-     * This replaced a `--sv-btn-count`, which measured the whole stack because
-     * the popover used to open below ALL of it. (That one in turn replaced a
-     * literal `4` whose comment claimed it was derived — it was not, and in
-     * narrow+kiosk, where only 3 buttons render, the popover floated ~48px
-     * below the stack it was meant to hang off.)
-     */
-    layersButtonIndex(): number {
-      return this.kiosk ? 0 : 1;               // share leads unless kiosk
-    },
-
-    /**
      * How many 44px buttons `.sv-buttons` is rendering right now: share
-     * (hidden in kiosk), layers + info (both hidden when `wide` — the desktop
-     * rail carries them). Written out as `--sv-btn-count`; the share note
-     * hangs off the bottom of the whole stack, so unlike the layer popover it
-     * needs the stack's LENGTH rather than one button's position.
+     * (hidden in kiosk), layers (hidden when the rail carries it) and info
+     * (hidden when the rail has room for it). Written out as `--sv-btn-count`,
+     * because the share note hangs off the bottom of the whole stack.
      */
     visibleButtonCount(): number {
       let count = this.kiosk ? 0 : 1;          // share (hidden in kiosk)
-      if (!this.wide) { count += 2; }          // layers + info
+      if (!this.wide) { count += 1; }          // layers
+      if (!this.railInfo) { count += 1; }      // info
       return count;
     },
 
@@ -1032,7 +1012,7 @@ export default defineComponent({
     },
 
     "layers.orbits"(value: boolean) {
-      this.host().applySetting(["solarSystemOrbits", value] as EngineSetting);
+      showOrbits(this.host(), value);
       // Mirror of the spacecraft layer above: a planet's card goes away with
       // the label that opened it.
       if (!value && this.isPlanetId(this.selectedId)) { this.selectedId = ""; }
@@ -1070,7 +1050,7 @@ export default defineComponent({
     // back, so it has to land before the first frame is drawn.
     installHiDpiCanvas(2);
     initSunStage(host);
-    host.applySetting(["solarSystemOrbits", this.layers.orbits] as EngineSetting);
+    showOrbits(host, this.layers.orbits);
     // Pure maths, no fetch — so unlike every other layer this one is ready
     // before the first frame and needs no loading state.
     this.buildPlanetChips();
@@ -1099,6 +1079,7 @@ export default defineComponent({
     this.observeSize();
     window.addEventListener("resize", this.onResize);
     window.addEventListener("orientationchange", this.onResize);
+    window.addEventListener("keydown", this.onKeydown);
     this.ready = true;
 
     void this.loadFieldLines();
@@ -1115,6 +1096,7 @@ export default defineComponent({
     window.clearTimeout(rt.contextReloadTimer);
     window.removeEventListener("resize", this.onResize);
     window.removeEventListener("orientationchange", this.onResize);
+    window.removeEventListener("keydown", this.onKeydown);
     window.clearTimeout(this.copiedTimer);
     window.clearTimeout(this.shareNoteTimer);
     rt.observer?.disconnect();
@@ -2264,6 +2246,13 @@ export default defineComponent({
       homeCamera(false);
     },
 
+    /** Escape closes the card, once no sheet above it wanted the key. */
+    onKeydown(event: KeyboardEvent): void {
+      if (event.key !== "Escape" || event.defaultPrevented || !this.selectedId) { return; }
+      this.selectedId = "";
+      event.preventDefault();
+    },
+
     toggleLayers(): void {
       this.sheet = this.sheet === "layers" ? null : "layers";
     },
@@ -2699,8 +2688,8 @@ export default defineComponent({
   justify-content: center;
   border: 1px solid var(--sol-hairline);
   border-radius: 11px;
-  background: rgba(9, 2, 24, 0.6);
-  backdrop-filter: blur(6px);
+  // Alpha, not a blur, is what keeps the icon readable (footgun 39).
+  background: rgba(9, 2, 24, 0.82);
   color: var(--sol-text);
   font-size: 0.95rem;
   cursor: pointer;
@@ -2743,52 +2732,25 @@ export default defineComponent({
   pointer-events: none;
 }
 
-// Hangs off the bottom edge of its OWN button, not the bottom of the whole
-// stack -- so it opens OVER the information button below it rather than below
-// everything, which is ~48px further up the screen and is that much less of
-// the panel left for the scrubber to obscure. `--sv-layers-index` (set on
-// `.solar-view-3d`'s root `:style` from the `layersButtonIndex` computed) is
-// which slot the layers button occupies: 1 normally, 0 in kiosk (no share
-// button). It must come from the component, because only the template's
-// `v-if`s know which buttons exist -- a literal here has been wrong twice
-// already (E2).
+// Beside the button stack and below the title row, so nothing it opens over is
+// a control: it used to span the full width and cover the About button. The
+// right inset is the stack's 44px plus its own 0.5rem plus a 0.5rem gap, which
+// makes the height independent of how many buttons there are.
 //
-// The buttons it covers are unreachable while the panel is open, which is the
-// point: layers is deliberately the MIDDLE button of the three so the panel
-// lands on `information` (a one-tap modal a guest can open next) instead of on
-// `share`. Tapping the layers button again closes it.
+// Both side insets are stated on purpose: an abspos box with only `right` set
+// shrink-to-fits, and at 320px the six surface buttons pushed it 81px off the
+// left edge.
 .sv-layer-popover {
   position: absolute;
-  // Named, because `max-height` below has to subtract the exact same length --
-  // and the two formulas HAD been written out twice, in full, character for
-  // character (E2 fixed both; a third edit would have had to notice both).
-  --sv-popover-top: calc(
-    env(safe-area-inset-top) + 0.5rem
-      + ((var(--sv-layers-index) + 1) * 44px)
-      + (var(--sv-layers-index) * 0.4rem)
-      + 0.4rem
-  );
+  // Named, because `max-height` below subtracts the same length. 4rem clears
+  // the brand mark (bottom 60px), the same value `.sv-unobserved` uses.
+  --sv-popover-top: calc(env(safe-area-inset-top) + 4rem);
   top: var(--sv-popover-top);
-  // EQUAL gutters at every width, which is why both insets are set (and not
-  // `right` + a `max-width`, as this was). An abspos box with only `right` set
-  // shrink-to-fits, so its left gutter is whatever the CONTENT happens to
-  // leave -- 0.5rem on the right against 60px on the left of a 420px phone,
-  // and on a narrower one the opposite failure: shrink-to-fit can EXCEED the
-  // space the anchor leaves when the content's min-content is wider, and
-  // `.lp-segments`' six unwrappable buttons measure 392px, so at 320/360/390px
-  // the panel hung 81/41/11px off the LEFT edge with every row's switch in the
-  // clipped part. Both insets stated: the gutters are equal by construction at
-  // any width, the panel can never overhang, and `.lp-segments` wraps below
-  // 900px to fit the width it is given (LayerPanel).
   left: 0.5rem;
-  right: 0.5rem;
-  // Above ~34rem + gutters the panel stops growing and CENTRES (`auto` margins
-  // on an over-constrained abspos box), so the gutters stay equal without the
-  // rows becoming a 900px-wide line of text. Only reachable between ~560px and
-  // the 900px rail breakpoint -- a big phone in landscape, a small tablet.
-  max-width: 34rem;
-  margin-inline: auto;
-  z-index: 4; // above `.sv-buttons` (E7) -- it's the popover FROM that stack
+  right: 3.75rem;
+  max-width: 26rem;
+  margin-left: auto;
+  z-index: 4; // see the z-index note on `.sv-labels` above (E7)
 
   // `.layer-panel` alone runs ~420px tall (7 rows * ~48px + the Surface
   // `.lp-group` block's ~78px + 2rem of panel padding) with no cap of its
@@ -2823,6 +2785,14 @@ export default defineComponent({
   // whole app spends `main.ts` and `gestures.ts` avoiding.
   overscroll-behavior: contain;
   pointer-events: auto;
+}
+
+// A phone on its side has no height to give up to the title row, and the title
+// moves left to make room (sol.vue, same query).
+@media (orientation: landscape) and (max-height: 500px) {
+  .sv-layer-popover {
+    --sv-popover-top: calc(env(safe-area-inset-top) + 0.5rem);
+  }
 }
 
 // No longer independently positioned (E1) -- it is the first flex item in

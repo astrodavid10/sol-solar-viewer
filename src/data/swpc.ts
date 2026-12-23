@@ -377,6 +377,13 @@ export function windLabel(speedKmS: number | null): FriendlyValue {
   };
 }
 
+/**
+ * Where a geomagnetic storm starts. NOAA's G1 is "Kp 5", and Kp comes in
+ * thirds: 5- is published as 4.67 and counts. Testing for 5 left the chip on
+ * "Active" under a banner that said storm.
+ */
+export const STORM_KP = 4.66;
+
 export function kpLabel(kp: number | null): FriendlyValue {
   if (kp === null) { return NO_DATA; }
   // Round to 2 dp, then drop trailing zeros: 1.33 → "1.33", 2.00 → "2".
@@ -384,9 +391,9 @@ export function kpLabel(kp: number | null): FriendlyValue {
   // One word, not a sentence. The headline shares a line with the chip's label
   // now (StatChip's `.sc-head`), so "Storm — aurora possible!" could only ever
   // arrive ellipsised — and it was redundant anyway: `SunStats.auroraAlert`
-  // fires on exactly this condition (Kp >= 5) and puts the aurora sentence in
+  // fires on exactly this condition (STORM_KP) and puts the aurora sentence in
   // a full-width banner directly above these chips, where it can be read.
-  if (kp >= 5) { return { headline: "Storm!", detail }; }
+  if (kp >= STORM_KP) { return { headline: "Storm!", detail }; }
   if (kp >= 4) { return { headline: "Active", detail }; }
   return { headline: "Calm", detail };
 }

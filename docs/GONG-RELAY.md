@@ -184,6 +184,13 @@ files, the mirror POSTs `workflow_dispatches` for `data.yml`, unless a run is
 already queued or in progress. A stale site recovers within minutes of the
 workstation waking up, instead of at a cron slot GitHub may not deliver.
 
+**Cadence dispatch** (since 2026-12-23). On every other run that pushes, the
+mirror reads the live `data/index.json` and dispatches `data.yml` when it is
+more than 3.75 h old, because GitHub's cron started only 2.3 of 6 daily runs
+from 2026-11-10 to 12-23. It never dispatches on top of a queued or running
+run, nor within 2 h of the last one, so a run that keeps failing is retried
+every 2 h rather than every hour. The log line starts `live data is`.
+
 The Scheduled Task itself needs no repository secret at all: it authenticates
 its push with `gh auth token` (falling back to whatever the Windows
 credential manager already has configured for `git push`), read from the

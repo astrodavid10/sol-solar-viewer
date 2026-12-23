@@ -60,7 +60,7 @@ if (boolParam("kioskStats")) {
     // current URL, which on an exhibit machine is a localhost/LAN address the
     // guest's phone cannot reach (footgun 42 records a kiosk served from
     // 192.168.1.121). takeHome.ts also refuses to draw a QR for such a host.
-    kioskHomeUrl: "https://astrodavid10.github.io/sol-solar-viewer/",
+    kioskHomeUrl: "https://cupola.studio/sol-solar-viewer/",
   })
     .component("font-awesome-icon", FontAwesomeIcon)
     .component("transition-expand", TransitionExpand)

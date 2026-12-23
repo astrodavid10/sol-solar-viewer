@@ -54,7 +54,7 @@ jobs:
     # being measured is GitHub Pages being unreachable, which is the answer.
     timeout-minutes: 5
     env:
-      SITE: https://astrodavid10.github.io/sol-solar-viewer
+      SITE: https://cupola.studio/sol-solar-viewer
 
       # THRESHOLDS.
       #
@@ -101,7 +101,7 @@ jobs:
           # A non-200 IS the failure and must be loud.  --retry covers a
           # single CDN hiccup; three strikes and the site is not serving the
           # manifest, which is worse than any staleness this could report.
-          CODE=$(curl -sS --retry 2 --retry-delay 5 --max-time 30 \
+          CODE=$(curl -sSL --retry 2 --retry-delay 5 --max-time 30 \
                    -o index.json -w '%{http_code}' "$SITE/data/index.json") || CODE=000
           if [ "$CODE" != "200" ]; then
             echo ""
@@ -119,7 +119,7 @@ jobs:
           # field lines are" must not read as "they are fine".
           if ! python3 -c "import json,sys; d=json.load(open('index.json')); v=(d.get('products') or {}).get('pfss') or {}; sys.exit(0 if isinstance(v.get('data_age_hours'),(int,float)) else 1)"; then
             echo "index carries no products.pfss.data_age_hours -- falling back to pfss/manifest.json"
-            CODE=$(curl -sS --retry 2 --retry-delay 5 --max-time 60 \
+            CODE=$(curl -sSL --retry 2 --retry-delay 5 --max-time 60 \
                      -o pfss.json -w '%{http_code}' "$SITE/data/pfss/manifest.json") || CODE=000
             if [ "$CODE" != "200" ]; then
               echo "note: pfss/manifest.json returned HTTP $CODE -- no fallback age available"
@@ -136,8 +136,8 @@ jobs:
           gh api "repos/$GH_REPO/contents/mirror-status.json?ref=gong-cache" \
             --jq .content 2>/dev/null | base64 -d > mirror-status.json 2>/dev/null \
             || rm -f mirror-status.json
-          curl -sS --retry 2 --max-time 30 -o texture.json "$SITE/data/texture/texture.json" || rm -f texture.json
-          curl -sS --retry 2 --max-time 30 -o events.json "$SITE/data/events/events.json" || rm -f events.json
+          curl -sSL --retry 2 --max-time 30 -o texture.json "$SITE/data/texture/texture.json" || rm -f texture.json
+          curl -sSL --retry 2 --max-time 30 -o events.json "$SITE/data/events/events.json" || rm -f events.json
 
           python3 - <<'PY'
           import datetime, json, os, pathlib, sys

@@ -65,23 +65,15 @@ public, US-government or publicly-funded scientific products:
 - **JPL Horizons** — spacecraft ephemerides, via `astroquery`.
 - **ROB/SILSO** sunspot numbers, relayed by NOAA SWPC.
 
-## Institutional marks
+## Cupola Creative Labs marks
 
-Two marks of the INTUITIVE Planetarium at the U.S. Space & Rocket Center ship in
-the bundle and are used as a credit:
+Two Cupola Creative Labs logos ship in the bundle, unmodified from the brand kit:
 
-- `src/assets/ip-ussrc.png` — the USSRC lock-up.
-- `src/assets/ip-wordmark-white.svg` — the planetarium ICON. The filename says
-  "wordmark", but the artwork is square (`viewBox="0 0 160 160"`) and its ids are
-  `Logos_Icon_1` / `White_Icon_1`; per the brand kit that is the icon, not the
-  wordmark.
+- `src/assets/cupola-horizontal-color-on-dark.svg`: the credits logo.
+- `src/assets/cupola-compact-color-on-dark.svg`: the corner mark.
 
-Their use here is authorized by the planetarium's director, who is the author of
-this proof of concept. The marks themselves are not covered by this repository's
-MIT grant — the MIT terms apply to the software, not to the institution's
-trademarks. The brand kit also requires that the planetarium wordmark never
-appear without the USSRC logo, which is why `InfoModal`'s credit lockup keeps
-`ip-ussrc.png` as a single paired image rather than two separable marks.
+They are not covered by this repository's MIT grant, which applies to the
+software and not to the trademarks.
 
 ## Toolkit marks
 

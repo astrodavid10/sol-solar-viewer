@@ -5,7 +5,7 @@ import { isReachableFromPhone, takeHomeUrl } from "../../src/kiosk/takeHome";
 
 describe("isReachableFromPhone", () => {
   it.each([
-    ["https://astrodavid10.github.io/sol-solar-viewer/", true],
+    ["https://cupola.studio/sol-solar-viewer/", true],
     ["http://example.org/x", true],
     ["http://localhost:8080/", false],
     ["http://127.0.0.1:8080/", false],
@@ -25,7 +25,7 @@ describe("isReachableFromPhone", () => {
 
 describe("takeHomeUrl", () => {
   it("adds the channel to the configured base", () => {
-    expect(takeHomeUrl("https://astrodavid10.github.io/sol-solar-viewer/", "HMIB"))
-      .toBe("https://astrodavid10.github.io/sol-solar-viewer/?texch=HMIB");
+    expect(takeHomeUrl("https://cupola.studio/sol-solar-viewer/", "HMIB"))
+      .toBe("https://cupola.studio/sol-solar-viewer/?texch=HMIB");
   });
 });

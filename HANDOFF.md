@@ -3,7 +3,7 @@
 **Living status doc:** what is done, partial and unverified. Work in flight lives in [`TASKS.md`](TASKS.md), the work plan in [`docs/PLAN-2026-10.md`](docs/PLAN-2026-10.md), the rules in `CLAUDE.md`.
 **A session appends at most ~15 lines here; detail goes in commit messages and TASKS.md.**
 Session history to 2026-09-30 is in [`docs/handoff-archive/`](docs/handoff-archive/); hand-publishes are one line each in [`docs/republish-log.md`](docs/republish-log.md).
-**Last updated:** 2026-10-05 (T4 docs diet). **Live:** https://astrodavid10.github.io/sol-solar-viewer/ · repo `github.com/astrodavid10/sol-solar-viewer` (public) · work on `main`.
+**Last updated:** 2026-12-23 (Cupola Creative Labs rebrand; site moved to cupola.studio 2026-12-19, `freshness.yml` SITE follows it). **Live:** https://cupola.studio/sol-solar-viewer/ · repo `github.com/astrodavid10/sol-solar-viewer` (public) · work on `main`.
 
 ---
 

@@ -37,7 +37,7 @@ Set these once per shell — every later step uses them:
 
 ```bash
 PY="$USERPROFILE/anaconda3/envs/sdo/python.exe"
-SITE=https://astrodavid10.github.io/sol-solar-viewer
+SITE=https://cupola.studio/sol-solar-viewer
 REPO=astrodavid10/sol-solar-viewer
 LOG=/tmp/pipeline-pfss.log      # any writable path; see trap (c) in step 4
 ```

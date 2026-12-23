@@ -890,7 +890,7 @@ def draw_overlay(img: Image.Image, fonts, scene: Scene, t: float,
     # --- provenance -----------------------------------------------------
     centered("PFSS model from GONG / NSO magnetograms  ·  surface imagery NASA SDO",
              fonts["tiny"], 1746, INK_QUIET, 0.95)
-    centered("astrodavid10.github.io/sol-solar-viewer", fonts["tiny"], 1780,
+    centered("cupola.studio/sol-solar-viewer", fonts["tiny"], 1780,
              INK_QUIET, 0.8)
 
     if fade < 1.0:

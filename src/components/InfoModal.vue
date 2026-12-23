@@ -116,24 +116,22 @@
         Never look at the Sun directly, with or without a telescope.
       </p>
 
-      <p class="im-fine">Created by A. David Weigel.</p>
+      <p class="im-fine">Created by A. David Weigel, Cupola Creative Labs.</p>
 
-      <!-- The institutional lockup goes FIRST and stays one unit: the brand kit
-           requires that the planetarium wordmark never appear without the USSRC
-           logo, which is why these two are a single image and not two. See
-           THIRD-PARTY.md. Below it, the toolkit credits get a row each. -->
+      <!-- The Cupola Creative Labs logo goes first; below it, the toolkit
+           credits get a row each. -->
       <div class="im-logos">
         <a
           class="im-logo-link"
-          href="https://www.rocketcenter.com/INTUITIVEPlanetarium"
+          href="https://cupolacreativelabs.io/"
           target="_blank"
           rel="noopener"
-          aria-label="INTUITIVE Planetarium at the U.S. Space &amp; Rocket Center"
+          aria-label="Cupola Creative Labs"
         >
           <img
-            class="im-logo im-logo-ip"
-            src="../assets/ip-ussrc.png"
-            alt="INTUITIVE Planetarium at the U.S. Space &amp; Rocket Center"
+            class="im-logo im-logo-maker"
+            src="../assets/cupola-horizontal-color-on-dark.svg"
+            alt="Cupola Creative Labs"
           >
         </a>
 
@@ -298,7 +296,7 @@ export default defineComponent({
 
 .im-logos {
   display: flex;
-  /* A column now: the institutional lockup on its own line, then one credit
+  /* A column now: the maker logo on its own line, then one credit
      row per toolkit. Side by side, a 22px mark next to a 160px lockup reads as
      a sizing mistake rather than a hierarchy. */
   flex-direction: column;
@@ -313,7 +311,6 @@ export default defineComponent({
 .im-logo {
   display: block;
   height: auto;
-  opacity: 0.85;
 }
 
 .im-logo-link {
@@ -326,15 +323,16 @@ export default defineComponent({
   }
 }
 
-.im-logo-ip {
-  max-width: 10rem;
+.im-logo-maker {
+  width: 13rem; /* brand guide: at least 200px on screen */
+  margin: 0.6rem;
 }
 
 /* The two toolkit credits: a small mark and a caption, on one tappable row.
    The WWT emblem used to sit here alone as a bare 64x64 <img> with no link and
    a `max-width: 6rem` that was NEVER BINDING (96px against a 64px intrinsic),
    so it rendered full size -- a chunky square with more visual weight than the
-   institutional lockup above it, and the only mark in the app you could not
+   maker logo above it, and the only mark in the app you could not
    click. Both marks are now height-constrained to the caption's line, which is
    what actually makes them small. */
 .im-attr {

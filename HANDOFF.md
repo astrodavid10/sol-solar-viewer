@@ -19,7 +19,7 @@ Session history to 2026-09-30 is in [`docs/handoff-archive/`](docs/handoff-archi
 | Sphere textures | **5 channels**: 0171, 0304, 0193 from SDO GSFC; HMIIC and HMIB from JSOC since 2026-10-05 (footgun 59). Each has a newest 4096x2048 map, an 8192x4096 hi-res map, and 19 time-keyed 2048x1024 history frames. **Per-frame textures are done**: the app swaps the sphere map with the playhead |
 | Automated tests | pipeline: **150 pytest tests** (`yarn test:pipeline`, ~2.5 min); app: **vitest** under `tests/app/` (`yarn test:app`, ~1 s, started 2026-10-05, T6) |
 | CI workflows | `data.yml` (every 4 h: Build → Publish → Validate tripwire → Verdict → Notify), `build.yml` (every push: lint, typecheck, build, app tests, names check, pyflakes, pytest), `app-deploy.yml`, `freshness.yml` (2-hourly live check, mirror heartbeat, backstop dispatch), `keepalive.yml` (monthly) |
-| Docs | `CLAUDE.md`: commands, architecture, **60 footguns** (full text in `docs/footguns-archive.md`). `docs/CONTRACT.md`: the data contract. `docs/PLAN-2026-10.md`: the 2026-10-04 audit plan that drives current work |
+| Docs | `CLAUDE.md`: commands, architecture, **61 footguns** (full text in `docs/footguns-archive.md`). `docs/CONTRACT.md`: the data contract. `docs/PLAN-2026-10.md`: the 2026-10-04 audit plan that drives current work |
 
 ### Top risks, highest first
 

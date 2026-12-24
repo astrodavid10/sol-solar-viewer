@@ -1042,3 +1042,23 @@ they are in numeric order. Nothing else was changed.
     now sets the filter to 0 so the fades are created off, and `showOrbits(host, true)` restores
     the full filter before setting the flag. Checked in a browser: no rings in the first frames,
     and the layer switch still draws them.
+
+<a id="fg61"></a>
+
+## Footgun 61
+
+61. **The `resolutions` block is mostly security overrides.** On 2026-12-23
+    `yarn npm audit --all --recursive` listed 169 advisories (8 critical, 81 high): 2 in the
+    packages the app ships (`@vue/server-renderer` and `source-map-js`, both under Vue), the
+    rest in build and test tools. In-range updates cleared 123. Vue CLI 5 gets no more releases
+    and pins the others, so they are overridden: `webpack-dev-server` 5 (cli-service already
+    passes its options in the v5 form), `websocket-driver` 0.8 and `uuid` 11 under `sockjs`,
+    `serialize-javascript` 7, `minimatch` 11 under typescript-estree, `cross-spawn` 6 for
+    execa 0.8, `postcss` 8 under `component-compiler-utils` (Vue 2 only, never run here), and
+    `css-select` 7 / `domutils` 4 under svgo, renderkid and htmlparser2. Those last two are
+    ESM-only and loaded with `require()`, which needs Node 22.12 or newer. Yarn silently
+    deletes a `a/b/c` override; match by range instead (`"cross-spawn@npm:^5.0.1"`).
+    The three `@wwtelescope/*` and `pinia` entries are not security: they keep one engine
+    (footgun 3). Checked: byte-identical CSS, svgo output unchanged, dev server with hot reload
+    and LAN hosts, production build in a browser. What would remove the block is leaving
+    Vue CLI (T45's Vite spike).

@@ -76,9 +76,9 @@ jobs:
     # ever fixed, and T19's near-side window is another ~30 s per channel.
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -112,7 +112,7 @@ jobs:
       # 30-day flare history, and the DONKI/SRS fallback copies. The save now
       # runs right after the build, whatever the Verdict will say.
       - name: Restore pipeline cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: pipeline/.cache
           key: sol-cache-${{ github.run_id }}
@@ -213,7 +213,7 @@ jobs:
       # still saves, because whatever it fetched and traced is still good.
       - name: Save pipeline cache
         if: ${{ !cancelled() }}
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: pipeline/.cache
           key: sol-cache-${{ github.run_id }}
@@ -498,7 +498,7 @@ jobs:
       # The 7-day artifact IS the audit trail: gh-pages keeps no history.
       - name: Upload artifact
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dist-data
           path: dist-data

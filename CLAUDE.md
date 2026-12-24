@@ -98,7 +98,7 @@ in the archive.
 - SDO imagery and sphere textures: 6, 7, 21, 22, 36, 40, 57, 59
 - Pipeline and upstream data: 13, 23, 24, 30, 32, 35, 41, 48, 51, 52, 58
 - GONG relay and field-line freshness: 33, 37, 50, 54, 55, 56
-- CI and publishing: 31, 34, 49
+- CI and publishing: 31, 34, 49, 61
 - UI / CSS / browser: 8, 27, 28, 39, 42, 43, 44, 45, 53
 
 1. **Never `setTrackedObject(sun)`** in solar-system mode. The engine adds a lat/lng-dependent
@@ -468,6 +468,11 @@ in the archive.
     `solarSystemOrbits`, so with the default filter the rings flashed on every load. Entry sets
     the filter to 0; `showOrbits(host, true)` restores it. Setting `solarSystemOrbits` alone
     now shows nothing. Detail: docs/footguns-archive.md#fg60
+61. **Most of `resolutions` in `package.json` is security overrides for the unmaintained Vue CLI 5.**
+    Removing one brings its advisory back; `yarn npm audit --all --recursive` lists them. The
+    svgo/renderkid/htmlparser2 entries point CommonJS code at ESM-only packages, so building
+    needs Node ≥ 22.12 (CI uses 24). Yarn drops an override whose path is three levels deep.
+    Detail: docs/footguns-archive.md#fg61
 
 ## Data sources (verified live 2026-08)
 
